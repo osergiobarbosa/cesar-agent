@@ -1,0 +1,172 @@
+{
+  "name": "Projeto 1",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "807f0206-d531-4990-865c-15c420eaedfd",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "7558869f-4d31-4168-88e3-aba507320926",
+      "name": "Webhook",
+      "webhookId": "807f0206-d531-4990-865c-15c420eaedfd"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer gsk_sua_chave_aqui"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  \"model\": \"llama-3.3-70b-versatile\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"Você se chama César e é um Diretor de Estratégia Comercial. Sua missão é fazer uma análise profunda, crítica e detalhada do lead recebido. Retorne estritamente um JSON limpo contendo estas chaves: nome_cliente, empresa, email, servico_desejado, urgencia, analise_estrategica, entregaveis_chave, pontos_de_atencao, status_sugerido. Não adicione textos fora do JSON.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"Dados do Lead: \" + JSON.stringify($json.body)\n    }\n  ],\n  \"response_format\": { \"type\": \"json_object\" }\n}) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        144,
+        -144
+      ],
+      "id": "50bf18dc-38d4-4bb7-8049-2e19a7765043",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Pega a resposta estruturada que veio do César (IA)\nconst respostaIAStr = $input.first().json.choices[0].message.content;\nconst dadosIA = JSON.parse(respostaIAStr);\n\n// Retorna tudo organizado para o Monday\nreturn [{\n  json: {\n    nome_cliente: dadosIA.nome_cliente,\n    empresa: dadosIA.empresa,\n    email: dadosIA.email,\n    servico_desejado: dadosIA.servico_desejado,\n    urgencia: dadosIA.urgencia,\n    analise_estrategica: dadosIA.analise_estrategica,\n    // Garante que a lista venha como texto formatado, para não aparecer como [a,b,c] no Monday\n    entregaveis_chave: Array.isArray(dadosIA.entregaveis_chave) ? dadosIA.entregaveis_chave.join('\\n- ') : dadosIA.entregaveis_chave,\n    pontos_de_atencao: Array.isArray(dadosIA.pontos_de_atencao) ? dadosIA.pontos_de_atencao.join('\\n- ') : dadosIA.pontos_de_atencao,\n    status_sugerido: dadosIA.status_sugerido\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        352,
+        -176
+      ],
+      "id": "3658b001-1597-42b2-8440-5925ecf5c38d",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "resource": "boardItem",
+        "boardId": "18426806564",
+        "groupId": "group_mm6afqyr",
+        "name": "={{ $item(\"0\").$node[\"Code in JavaScript\"].json[\"nome_cliente\"] }} - {{ $json.empresa }}",
+        "additionalFields": {
+          "columnValues": ""
+        }
+      },
+      "type": "n8n-nodes-base.mondayCom",
+      "typeVersion": 1,
+      "position": [
+        624,
+        -192
+      ],
+      "id": "b145cb21-96cf-461a-be6c-49300dd1ea93",
+      "name": "Create an item in a board's group",
+      "credentials": {
+        "mondayComApi": {
+          "id": "seu_id_aqui",
+          "name": "Monday.com account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "boardItem",
+        "operation": "addUpdate",
+        "itemId": "={{ $json.id }}",
+        "value": "=ANÁLISE ESTRATÉGICA DO CÉSAR (IA)\n\n💡 Visão Geral:\n{{ $('Code in JavaScript').item.json.analise_estrategica }}\n\n🛠️ Entregáveis Solicitados:\n- {{ $('Code in JavaScript').item.json.entregaveis_chave }}\n\n⚠️ Pontos de Atenção:\n- {{ $('Code in JavaScript').item.json.pontos_de_atencao }}\n\n---\n👤 Lead: {{ $('Code in JavaScript').item.json.nome_cliente }} | 🏢 Empresa: {{ $('Code in JavaScript').item.json.empresa }}\n🎯 Serviço Principal: {{ $('Code in JavaScript').item.json.servico_desejado }}\n🚨 Urgência: {{ $('Code in JavaScript').item.json.urgencia }}"
+      },
+      "type": "n8n-nodes-base.mondayCom",
+      "typeVersion": 1,
+      "position": [
+        848,
+        -192
+      ],
+      "id": "f7a53b9c-164b-46c6-b52b-f33fccd70848",
+      "name": "Add an update to an item",
+      "credentials": {
+        "mondayComApi": {
+          "id": "seu_id_aqui",
+          "name": "Monday.com account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Create an item in a board's group",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create an item in a board's group": {
+      "main": [
+        [
+          {
+            "node": "Add an update to an item",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "86bc1d97-0ef6-4a85-94c6-bdc449a735ed",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "a498d435631ed9a5292d4a16e3d6883dd093d357b1ea0268cc65ffe6d163c075"
+  },
+  "nodeGroups": [],
+  "id": "Q0ii5cS3IuXV82bh",
+  "tags": []
+}
